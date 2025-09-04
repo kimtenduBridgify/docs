@@ -1,0 +1,15 @@
+services:
+  bridgify-docs:
+    container_name: bridgify-docs
+    stdin_open: true
+    tty: true
+#    command: tail -f /dev/null
+    build:
+      context: .
+      dockerfile: Dockerfile
+    volumes:
+      - ./:/home/node/app/
+    env_file:
+      - .env
+    ports:
+      - "3000:3000"

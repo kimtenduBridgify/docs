@@ -1,0 +1,760 @@
+openapi: 3.0.3
+info:
+  title: Bridgify Attraction API
+  description: |
+    This API provides access to attraction search and booking functionality.
+    
+    ## Authentication
+    This API uses OAuth 2.0 client credentials flow for authentication.
+    
+    ## Rate Limits
+    Please refer to your API agreement for rate limit information.
+  version: "1.52"
+  contact:
+    url: https://bridgify-attraction-api.readme.io/
+  termsOfService: https://bridgify.io/terms
+
+servers:
+  - url: https://api.bridgify.io
+    description: Production server
+
+security:
+  - oauth2: [read, write]
+
+paths:
+  /accounts/token/:
+    post:
+      tags:
+        - Authentication
+      summary: Get OAuth 2.0 access token
+      description: |
+        Obtain an access token using OAuth 2.0 client credentials flow.
+        The token will be valid for a limited time and must be included in subsequent API requests.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required:
+                - client_id
+                - client_secret
+                - grant_type
+              properties:
+                client_id:
+                  type: string
+                  description: Your client ID provided by Bridgify
+                  example: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                client_secret:
+                  type: string
+                  description: Your client secret provided by Bridgify
+                  example: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                grant_type:
+                  type: string
+                  enum: [client_credentials]
+                  description: OAuth 2.0 grant type
+                  example: "client_credentials"
+                scope:
+                  type: string
+                  description: Optional scope parameter
+                  example: "read write"
+                  default: "read write"
+      responses:
+        '200':
+          description: Successful authentication
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  access_token:
+                    type: string
+                    description: Access token for API requests
+                    example: "LyL1SuysraoRZ0XczCmxtuh2ZawSnD"
+                  expires_in:
+                    type: integer
+                    description: Token expiration time in seconds
+                    example: 36000
+                  token_type:
+                    type: string
+                    example: "Bearer"
+                  scope:
+                    type: string
+                    example: "read write"
+        '400':
+          description: Bad request
+        '401':
+          description: Unauthorized
+      security: []
+
+  /attractions/products/:
+    get:
+      tags:
+        - Attractions
+      summary: Search attractions
+      description: |
+        Search for attractions using various filters including geolocation, city, categories, 
+        price range, ratings, and more.
+      parameters:
+        - name: geolocation
+          in: query
+          description: "Longitude, latitude, and radius in meters, separated by underscores"
+          schema:
+            type: string
+            pattern: '^-?\d+(\.\d+)?_-?\d+(\.\d+)?_\d+$'
+            example: "23.723231_37.972441_5000"
+        - name: city_name
+          in: query
+          description: Name of the city (case insensitive)
+          schema:
+            type: string
+            example: "New York"
+        - name: city_id
+          in: query
+          description: ID of the city
+          schema:
+            type: integer
+        - name: country_name
+          in: query
+          description: Name of the country (case insensitive)
+          schema:
+            type: string
+            example: "France"
+        - name: country_id
+          in: query
+          description: ID of the country
+          schema:
+            type: integer
+        - name: text_search
+          in: query
+          description: Free text search of attraction titles (searches for whole words)
+          schema:
+            type: string
+        - name: partial_word
+          in: query
+          description: Enable partial word matching (use with text_search for single words)
+          schema:
+            type: boolean
+        - name: min_rating
+          in: query
+          description: Minimum rating to include (0-5)
+          schema:
+            type: number
+            minimum: 0
+            maximum: 5
+            example: 4.5
+        - name: include_unrated
+          in: query
+          description: Whether to include attractions with no rating
+          schema:
+            type: boolean
+            default: true
+        - name: category_main
+          in: query
+          description: Filter by top-level main category
+          schema:
+            type: string
+            example: "Sports Events"
+        - name: subcategory
+          in: query
+          description: Filter by mid-level subcategory
+          schema:
+            type: string
+            example: "museums"
+        - name: third_level
+          in: query
+          description: Filter by most detailed third-level category
+          schema:
+            type: string
+            example: "Art Museums"
+        - name: main_category_id
+          in: query
+          description: Filter by top-level category ID
+          schema:
+            type: integer
+        - name: subcategory_id
+          in: query
+          description: Filter by mid-level category ID
+          schema:
+            type: integer
+        - name: third_level_id
+          in: query
+          description: Filter by third-level category ID
+          schema:
+            type: integer
+        - name: features
+          in: query
+          description: Comma-separated list of feature names
+          schema:
+            type: string
+            example: "Entry Tickets,Family Friendly"
+        - name: features_id
+          in: query
+          description: Comma-separated list of feature IDs
+          schema:
+            type: string
+            example: "2,7"
+        - name: include_free
+          in: query
+          description: Whether to include free attractions
+          schema:
+            type: boolean
+            default: false
+        - name: inventory_suppliers
+          in: query
+          description: Comma-separated list of inventory suppliers
+          schema:
+            type: string
+            example: "Ticketmaster,Musement"
+        - name: date_from
+          in: query
+          description: Start date for availability (YYYY-MM-DD)
+          schema:
+            type: string
+            format: date
+            example: "2024-03-01"
+        - name: date_to
+          in: query
+          description: End date for availability (YYYY-MM-DD)
+          schema:
+            type: string
+            format: date
+            example: "2024-03-31"
+        - name: time_from
+          in: query
+          description: Start time (HH:MM)
+          schema:
+            type: string
+            pattern: '^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$'
+            example: "09:00"
+        - name: time_to
+          in: query
+          description: End time (HH:MM)
+          schema:
+            type: string
+            pattern: '^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$'
+            example: "17:00"
+        - name: day_range
+          in: query
+          description: Number of days from today to check availability
+          schema:
+            type: integer
+            example: 7
+        - name: min_price
+          in: query
+          description: Minimum price filter (USD)
+          schema:
+            type: number
+            example: 25
+        - name: max_price
+          in: query
+          description: Maximum price filter (USD)
+          schema:
+            type: number
+            example: 75
+        - name: min_duration
+          in: query
+          description: Minimum duration (HH:MM)
+          schema:
+            type: string
+            pattern: '^([0-9]+):([0-5][0-9])$'
+            example: "01:30"
+        - name: max_duration
+          in: query
+          description: Maximum duration (HH:MM)
+          schema:
+            type: string
+            pattern: '^([0-9]+):([0-5][0-9])$'
+            example: "04:00"
+        - name: similar_to
+          in: query
+          description: Find attractions similar to the specified UUID
+          schema:
+            type: string
+            format: uuid
+            example: "37c76a7e-1d5a-4367-8067-7d024387fd37"
+        - name: availability_type
+          in: query
+          description: Filter by availability type
+          schema:
+            type: string
+            enum: [BSN, CLD, TSL, EVT]
+            example: "TSL"
+        - name: order_by
+          in: query
+          description: Sort field and direction (e.g., "price,desc" or "rating,asc")
+          schema:
+            type: string
+            example: "price,desc"
+        - name: limit
+          in: query
+          description: Number of results to return (max 300)
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 300
+            default: 50
+        - name: offset
+          in: query
+          description: Starting offset for results
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: include_ticket_types
+          in: query
+          description: Whether to include ticket type information (requires date_from and date_to)
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Successful search results
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count:
+                    type: integer
+                    description: Total number of attractions found
+                    example: 30
+                  next:
+                    type: string
+                    nullable: true
+                    description: URL for next page of results
+                    example: "http://api.dev.bridgify.io/attractions/products/?geolocation=23.723231_37.972441_5000&inventory_suppliers=Tiqets&limit=10&offset=10"
+                  previous:
+                    type: string
+                    nullable: true
+                    description: URL for previous page of results
+                  attractions:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Attraction'
+        '400':
+          description: Bad request
+        '401':
+          description: Unauthorized
+
+  /attractions/products/{product_id}:
+    get:
+      tags:
+        - Attractions
+      summary: Get single attraction details
+      description: Retrieve detailed information about a specific attraction
+      parameters:
+        - name: product_id
+          in: path
+          required: true
+          description: Bridgify UUID identifying the attraction
+          schema:
+            type: string
+            format: uuid
+        - name: date_from
+          in: query
+          description: Start date for availability and ticket info (YYYY-MM-DD)
+          schema:
+            type: string
+            format: date
+        - name: date_to
+          in: query
+          description: End date for availability and ticket info (YYYY-MM-DD)
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Attraction details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Attraction'
+        '404':
+          description: Attraction not found
+        '401':
+          description: Unauthorized
+
+  /attractions/products/availability/{product_id}:
+    get:
+      tags:
+        - Attractions
+      summary: Get attraction availability
+      description: Get available dates and times for a specific attraction
+      parameters:
+        - name: product_id
+          in: path
+          required: true
+          description: Bridgify UUID identifying the attraction
+          schema:
+            type: string
+            format: uuid
+        - name: date_from
+          in: query
+          description: Start date for availability check (YYYY-MM-DD)
+          schema:
+            type: string
+            format: date
+        - name: date_to
+          in: query
+          description: End date for availability check (YYYY-MM-DD)
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Availability information
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  Dates:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties:
+                        type: array
+                        items:
+                          type: string
+                          format: time
+                          example: "12:00:00"
+                    example:
+                      - "2022-03-01": ["12:00:00"]
+                        "2022-03-02": ["12:00:00"]
+                        "2022-03-03": ["12:00:00"]
+        '404':
+          description: Attraction not found
+        '401':
+          description: Unauthorized
+
+  /attractions/products/qr-code/{external_id}/:
+    get:
+      tags:
+        - Attractions
+      summary: Get QR code for attraction
+      description: Generate a QR code for the attraction's order page URL
+      parameters:
+        - name: external_id
+          in: path
+          required: true
+          description: External ID of the attraction
+          schema:
+            type: string
+            example: "G5diZ9dEUTsQb"
+        - name: size
+          in: query
+          description: Size of the QR code (1-10, where 1 = 4px squares)
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 10
+            default: 1
+      responses:
+        '200':
+          description: QR code in base64 format
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  qr_code:
+                    type: string
+                    description: Base64 encoded QR code image
+                    example: "iVBORw0KGgoAAAANSUhEUgAAAfgAAAH4AQAAAACOU8LSAAAErElEQVR4nO2c247jOAxEqxbz..."
+        '404':
+          description: Attraction not found
+        '401':
+          description: Unauthorized
+
+  /attractions/category-tree/:
+    get:
+      tags:
+        - Categories
+      summary: Get category tree
+      description: Get the complete tree of attraction categories (3 levels)
+      responses:
+        '200':
+          description: Category tree structure
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Category'
+        '401':
+          description: Unauthorized
+
+  /attractions/features/:
+    get:
+      tags:
+        - Features
+      summary: Get available features
+      description: Get a list of all available attraction features
+      responses:
+        '200':
+          description: List of features
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Feature'
+        '401':
+          description: Unauthorized
+
+  /attractions/cities/:
+    get:
+      tags:
+        - Cities
+      summary: Get cities
+      description: Get a list of cities that have attractions in the system
+      parameters:
+        - name: search_query
+          in: query
+          description: Partial city name to search for
+          schema:
+            type: string
+            example: "new"
+        - name: country
+          in: query
+          description: Filter by country name
+          schema:
+            type: string
+        - name: country_id
+          in: query
+          description: Filter by country ID
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          description: Number of results to return (max 300)
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 300
+            default: 50
+        - name: offset
+          in: query
+          description: Starting offset for results
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: ignore_pagination
+          in: query
+          description: Return all cities in one query, ignoring limits
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: List of cities
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count:
+                    type: integer
+                  next:
+                    type: string
+                    nullable: true
+                  previous:
+                    type: string
+                    nullable: true
+                  results:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/City'
+        '401':
+          description: Unauthorized
+
+  /attractions/cities/{city_id}:
+    get:
+      tags:
+        - Cities
+      summary: Get single city
+      description: Get information about a specific city
+      parameters:
+        - name: city_id
+          in: path
+          required: true
+          description: City ID
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: City information
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/City'
+        '404':
+          description: City not found
+        '401':
+          description: Unauthorized
+
+components:
+  securitySchemes:
+    oauth2:
+      type: oauth2
+      flows:
+        clientCredentials:
+          tokenUrl: /accounts/token/
+          scopes:
+            read: Read access to attractions data
+            write: Write access for bookings and modifications
+
+  schemas:
+    Attraction:
+      type: object
+      properties:
+        uuid:
+          type: string
+          format: uuid
+          example: "ba5b4b19-a161-4159-a22a-876f8c9f9b38"
+        geolocation:
+          type: object
+          nullable: true
+          properties:
+            lng:
+              type: number
+              example: 23.729333
+            lat:
+              type: number
+              example: 37.969655
+        categories:
+          type: array
+          items:
+            type: string
+          example: ["Historic Sites", "Architecture"]
+        city:
+          type: string
+          example: "Athens"
+        title:
+          type: string
+          example: "Acropolis & Archaeological Sites: Combo Ticket"
+        description:
+          type: string
+          example: "Dig your toga out of the closet and get ready to time-travel back to the glory days of Ancient Greece..."
+        address:
+          type: string
+          example: "Acropolis and Parthenon (Archaeological Area), Athens, 0"
+        main_photo_url:
+          type: string
+          format: uri
+          example: "https://aws-tiqets-cdn.imgix.net/images/content/acd60860afe84b36919df2126aa83842.jpg"
+        availability_type:
+          type: string
+          nullable: true
+          enum: [BSN, CLD, TSL, EVT]
+        inventory_supplier:
+          type: string
+          example: "Tiqets"
+        duration:
+          type: string
+          pattern: '^([0-9]+):([0-5][0-9]):([0-5][0-9])$'
+          example: "01:30:00"
+        rating:
+          type: string
+          nullable: true
+          example: "4.8"
+        number_of_reviews:
+          type: string
+          nullable: true
+          example: "79"
+        is_free:
+          type: boolean
+          example: false
+        price:
+          type: string
+          nullable: true
+          example: "36.26"
+        order_webpage:
+          type: string
+          format: uri
+          example: "https://www.tiqets.com/en/athens-attractions-c99239/tickets-for-acropolis-archaeological-sites-combo-ticket-p1000808/?partner=bridgify"
+        hotel_pickup:
+          type: boolean
+          example: false
+        is_accessible:
+          type: boolean
+          nullable: true
+        external_id:
+          type: string
+          example: "1000808"
+        currency:
+          type: string
+          example: "EUR"
+
+    Category:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        level:
+          type: integer
+          minimum: 1
+          maximum: 3
+        parent_id:
+          type: integer
+          nullable: true
+        children:
+          type: array
+          items:
+            $ref: '#/components/schemas/Category'
+
+    Feature:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+          example: "Family Friendly"
+        description:
+          type: string
+
+    City:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+          example: "New York"
+        country:
+          type: string
+          example: "United States"
+        country_id:
+          type: integer
+        attraction_count:
+          type: integer
+          description: Number of attractions in this city
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+          description: Error message
+        code:
+          type: string
+          description: Error code
+        details:
+          type: object
+          description: Additional error details
+
+tags:
+  - name: Authentication
+    description: OAuth 2.0 authentication endpoints
+  - name: Attractions
+    description: Search and retrieve attraction information
+  - name: Categories
+    description: Attraction categories and classification
+  - name: Features
+    description: Attraction features and amenities
+  - name: Cities
+    description: City and location information
